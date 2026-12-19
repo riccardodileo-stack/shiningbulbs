@@ -38,7 +38,7 @@ export function buildICS(feed, now = new Date()) {
   for (const t of feed.todos || []) {
     const day = new Date(t.due_date + 'T00:00:00Z'), next = new Date(day.getTime() + 86400000);
     const d = (x) => x.toISOString().slice(0, 10).replace(/-/g, '');
-    const desc = [t.parent ? 'Fa parte di: ' + t.parent : '', t.project ? 'Progetto: ' + t.project : 'Studio · generale', t.shared ? 'Assegnata a entrambi' : ''].filter(Boolean).join('\n');
+    const desc = [t.parent ? 'Fa parte di: ' + t.parent : '', t.project ? 'Progetto: ' + t.project : 'Studio · generale', t.shared ? 'Assegnata a tutti' : ''].filter(Boolean).join('\n');
     lines.push(
       'BEGIN:VEVENT', `UID:todo-${t.id}@shiningbulbs`, `DTSTAMP:${utc(t.updated_at || now)}`,
       `DTSTART;VALUE=DATE:${d(day)}`, `DTEND;VALUE=DATE:${d(next)}`, `SUMMARY:${esc('Task · ' + t.title)}`,

@@ -72,7 +72,7 @@ begin
         v := case when new.done then 'ha completato' else 'ha riaperto' end;
       elsif old.owner_id is distinct from new.owner_id then
         select display_name into who from public.members where id = new.owner_id;
-        v := 'ha assegnato a ' || coalesce(who, 'entrambi');
+        v := 'ha assegnato a ' || coalesce(who, case when (select count(*) from public.members) > 2 then 'tutti' else 'entrambi' end);
       else return null; end if;
     end if;
 
@@ -106,6 +106,25 @@ begin
     if TG_OP <> 'INSERT' then return null; end if;
     t := new.title; v := 'ha aggiunto il link';
     select name into ctx from public.projects where id = new.project_id;
+
+  elsif TG_TABLE_NAME = 'expenses' then
+    if TG_OP = 'DELETE' then t := old.description; v := 'ha eliminato la spesa'; end if;
+    if TG_OP = 'INSERT' then t := new.description; v := 'ha registrato la spesa';
+    elsif TG_OP = 'UPDATE' and old.status is distinct from new.status then
+      t := new.description;
+      v := case new.status when 'paid' then 'ha segnato come pagata' when 'requested' then 'ha chiesto il rimborso di'
+             when 'accepted' then 'ha accettato il rimborso di' else 'ha segnato come rimborsata' end;
+    elsif TG_OP <> 'DELETE' then return null; end if;
+    if TG_OP <> 'DELETE' then select name into ctx from public.projects where id = new.project_id; end if;
+
+  elsif TG_TABLE_NAME = 'files' then
+    if TG_OP = 'INSERT' then t := new.name; v := case when new.kind = 'link' then 'ha aggiunto all’archivio il link' else 'ha caricato' end;
+    elsif TG_OP = 'UPDATE' and old.deleted_at is null and new.deleted_at is not null then t := new.name; v := 'ha spostato nel cestino';
+    elsif TG_OP = 'UPDATE' and old.deleted_at is not null and new.deleted_at is null then t := new.name; v := 'ha ripristinato';
+    else return null; end if;
+    select name into ctx from public.projects where id = new.project_id;
+    ctx := coalesce(ctx, 'Azienda');
+    if new.folder_id is not null then ctx := ctx || ' · ' || coalesce((select f.name from public.file_folders f where f.id = new.folder_id), ''); end if;
 
   else return null; end if;
 

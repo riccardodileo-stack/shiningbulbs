@@ -8,7 +8,7 @@ const scriptPath=fs.existsSync(path.join(__dirname,'../dist/script.js'))?'../dis
 let source = fs.readFileSync(path.join(__dirname,scriptPath),'utf8');
 const marker = "  if(new URLSearchParams(location.search).get('demo')==='1')startDemo();else renderLogin();";
 assert(source.includes(marker));
-source = source.replace(marker, `  globalThis.testAPI = {state,id,demoSeed,financials,filterTransactions,progress,update,insert,remove,saveDraft,eventLayout,calendarICS,csvCell,safeURL,esc,merge3,subtodos,todoDone,myTodos,todoParents}; return;`);
+source = source.replace(marker, `  globalThis.testAPI = {state,id,demoSeed,financials,filterTransactions,progress,update,insert,remove,saveDraft,eventLayout,calendarICS,csvCell,safeURL,esc,merge3,expenseShares,expenseTotals,settleUp,subtodos,todoDone,myTodos,todoParents}; return;`);
 const timers=[];
 const sandbox={
   window:{addEventListener(){}},document:{addEventListener(){},querySelector(){return null;},querySelectorAll(){return[];}},
@@ -36,7 +36,7 @@ const test=async(name,fn)=>{await fn();checks++;console.log('PASS '+name);};
     const empty=api.financials([{type:'cost',amount:1.23}]);assert.equal(empty.margin,null);assert.equal(empty.net,-1.23);
   });
   await test('Demo totals and equal cost settlement match the visible dashboard',()=>{
-    const f=api.financials(api.state.transactions);assert.equal(f.revenue,485.50);assert.equal(f.cost,159.90);assert.equal(f.net,325.60);
+    const f=api.financials(api.state.transactions);assert.equal(f.revenue,485.50);assert.equal(f.cost,219.90);assert.equal(f.net,265.60);
     const [r,s]=api.state.members;
     const costs=id=>api.financials(api.state.transactions.filter(t=>t.member_id===id)).cost;
     assert.equal(Math.round((costs(r.id)-costs(s.id))/2*100)/100,42.05);
@@ -44,7 +44,7 @@ const test=async(name,fn)=>{await fn();checks++;console.log('PASS '+name);};
   await test('Period filtering excludes records outside the selected month',()=>{
     const now=new Date(),month=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}`;
     assert(api.filterTransactions('month').every(t=>t.date.startsWith(month)));
-    assert.equal(api.filterTransactions('all').length,6);
+    assert.equal(api.filterTransactions('all').length,9);
   });
   await test('Stale writes cannot overwrite a newer idea',async()=>{
     const n=api.state.ideas[0];const updated=await api.update('ideas',n.id,{content:'First author update'},n.version);
@@ -83,6 +83,29 @@ const test=async(name,fn)=>{await fn();checks++;console.log('PASS '+name);};
     await api.saveDraft(n.id);while(timers.length)await timers.shift()();
     assert.equal(d.conflict,true);assert(d.content.includes('Titolo mio'));assert(d.theirs.includes('Titolo suo'));assert(api.state.ideas.find(i=>i.id===n.id).content.includes('Titolo suo'));
     api.state.drafts.delete(n.id);
+  });
+  await test('An expense advanced by several people splits to the cent and adds up exactly',()=>{
+    const [r,s]=api.state.members;
+    const sh=api.expenseShares({amount:100,payer_ids:[r.id,s.id,'x']});assert.deepEqual([...sh.values()],[3334,3333,3333]);
+    assert.equal([...api.expenseShares({amount:14.9,payer_ids:[r.id,s.id]}).values()].reduce((a,b)=>a+b,0),1490);
+    const t=api.expenseTotals([{amount:60,payer_ids:[r.id,s.id],status:'requested'},{amount:14.9,payer_ids:[s.id],status:'accepted'},{amount:99,payer_ids:[r.id],status:'reimbursed'},{amount:23,payer_ids:[s.id],status:'paid'}]);
+    assert.equal(t.total,19690);assert.equal(t.pending,7490);assert.equal(t.reimbursed,9900);
+    assert.deepEqual({...t.per.get(r.id)},{advanced:12900,pending:3000,reimbursed:9900});
+    assert.deepEqual({...t.per.get(s.id)},{advanced:6790,pending:4490,reimbursed:0});
+  });
+  await test('Expenses appear among Revenues costs, one row per person, and follow edits and deletion',async()=>{
+    const [r,s,a]=api.state.members;const before=api.state.transactions.length;
+    const e=await api.insert('expenses',{description:'Server',amount:10,date:'2026-12-01',project_id:null,category:'hosting',payer_ids:[r.id,s.id,a.id],status:'requested',notes:''});
+    let rows=api.state.transactions.filter(t=>t.expense_id===e.id);
+    assert.equal(rows.length,3);assert.deepEqual(Array.from(rows,t=>t.amount),[3.34,3.33,3.33]);assert(rows.every(t=>t.type==='cost'&&t.category==='hosting'));
+    await api.update('expenses',e.id,{amount:8,payer_ids:[a.id]},e.version);
+    rows=api.state.transactions.filter(t=>t.expense_id===e.id);assert.equal(rows.length,1);assert.equal(rows[0].amount,8);assert.equal(rows[0].member_id,a.id);
+    await api.remove('expenses',e.id);assert.equal(api.state.transactions.length,before);
+  });
+  await test('Costs are balanced among three partners with the fewest transfers',()=>{
+    const m=new Map([['r',9000],['s',3000],['a',0]]);const t=api.settleUp(m);
+    assert.deepEqual(Array.from(t,x=>[x.from,x.to,x.cents]),[['a','r',4000],['s','r',1000]]);
+    assert.equal(api.settleUp(new Map([['r',100],['s',100]])).length,0);
   });
   await test('Overlapping meetings get separate lanes; touching meetings can reuse a lane',()=>{
     const e=(start,end,id)=>({id,start_at:`2026-10-23T${start}:00Z`,end_at:`2026-10-23T${end}:00Z`});

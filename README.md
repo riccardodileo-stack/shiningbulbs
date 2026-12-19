@@ -1,6 +1,6 @@
 # ShiningBulbs Studio
 
-Un gestionale per Riccardo e Stefano, pensato prima di tutto per Mac e PC. Interfaccia in italiano, ispirata alla semplicità delle app Apple. HTML, CSS e JavaScript senza build, compatibili con GitHub Pages.
+Un gestionale per Riccardo, Stefano e Andrea, pensato prima di tutto per Mac e PC. Interfaccia in italiano, ispirata alla semplicità delle app Apple. HTML, CSS e JavaScript senza build, compatibili con GitHub Pages.
 
 ## Prima di iniziare
 
@@ -16,11 +16,13 @@ La modalità reale usa **Supabase Auth + PostgreSQL + Realtime**. Il progetto Su
 - **Le mie task:** la lista personale di chi ha fatto l’accesso, con i passi assegnati a sé e quelli condivisi, raggruppati per scadenza. Spuntare qui aggiorna lo stesso record della sezione Task, per entrambi. Una task condivisa (“Insieme”) si completa con una sola spunta.
 - **Calendario:** settimana con tutti gli orari e mese; incontri con agenda, progetto e link della call. Click su giorno/orario per creare, click su incontro per modificarlo. Gli incontri coinvolgono entrambi i founder. Gli orari vengono mostrati nel fuso del dispositivo. Esportazione `.ics` una tantum e **calendario in abbonamento** (pulsante “Su iPhone”): ogni founder ha un link personale che Calendario di iPhone/Mac, Google Calendar o Outlook ricaricano periodicamente. È in sola lettura: gli incontri si creano e si modificano nel gestionale.
 - **Idee:** fogli bianchi in blocchi, firma dell’autore, ultima firma di modifica, filtri per autore e progetto. Salvataggio dopo circa 650 ms di pausa nella scrittura. Cliccando il titolo (o l’icona in alto a destra) un’idea si apre in una finestra grande per leggerla e scriverla comodamente; titolo, progetto e colore si cambiano lì e tutto si salva da solo. Se scrivete contemporaneamente nella stessa idea, le modifiche vengono unite da sole (anche nello stesso paragrafo, se toccano parole diverse) e accanto all’idea compare “✎ Riccardo sta scrivendo…”. Solo se cambiate le stesse parole nello stesso momento compare una scelta: tenere il proprio testo, tenere l’altro (visibile prima di decidere) o salvare il proprio come nuova idea; nessun testo va perso. Non è un editor con cursori condivisi come Google Docs. L’unione usa la libreria diff-match-patch di Google (Apache 2.0), inclusa in `vendor/`.
+- **Spese:** le spese anticipate di tasca propria. Per ognuna: descrizione, importo, data, progetto, categoria, note e chi l’ha anticipata (una persona, più persone o tutti: l’importo si divide in parti uguali, al centesimo). Lo stato segue il rimborso: pagata → rimborso richiesto → rimborso accettato → rimborso effettuato, e si cambia direttamente dalla lista. Totali complessivi e per persona (anticipato, da ricevere, rimborsato), filtri per stato, persona e periodo, esportazione CSV. I cambi di stato compaiono in “Ultime attività”. Ogni spesa compare anche tra i costi di Revenues (una riga per persona, etichetta “da Spese”): si modifica solo da Spese. Richiede `migrations/005_expenses.sql` e `006_andrea_spese_in_revenues.sql`.
 - **Revenues:** ricavi per app e spese generali o per progetto; categorie, data, importo in EUR e chi ha pagato/incassato. Totali, risultato netto, margine, storico degli ultimi sei mesi, ripartizione costi e confronto tra anticipi dei founder. Filtri tutto/anno/mese, modifica/eliminazione e CSV.
 - **Risorse:** nella pagina di ogni progetto, i link utili (repository, Figma, store, documenti, cartelle). Solo link: le password restano nel vostro password manager.
 - **Ultime attività:** nella home, cosa ha fatto l’altro (task completate o assegnate, incontri, idee, movimenti, link). La cronologia è scritta dal database, non può essere modificata dal browser e conserva gli ultimi 120 giorni.
 - **Da telefono:** sotto i 720 px di larghezza il menu diventa una barra in basso (Progetti, Task, Le mie, Calendario, Altro), il calendario si apre nella vista Elenco e le finestre salgono dal basso. Su iPhone: Safari → Condividi → “Aggiungi alla schermata Home” per usarlo a schermo intero come un’app.
 - **Tema chiaro/scuro:** Impostazioni → Aspetto (anche da “Altro” sul telefono): Automatico segue il dispositivo, oppure Chiaro o Scuro. La scelta resta salvata nel browser di quel dispositivo. I colori scuri stanno in `dark.css`, generato da `style.css` con `python3 tools/build_dark_css.py`: dopo aver cambiato colori in `style.css` rilanciate lo script; le rifiniture a mano vanno in fondo a `dark.css`, dopo il marcatore MANUALE, e non vengono sovrascritte.
+- **Archivio:** spazio condiviso per i file, diviso per tema (Azienda e ogni progetto) e per cartelle create da voi. Si caricano file (pulsante o trascinandoli, massimo 50 MB ciascuno, 1 GB in tutto sul piano gratuito) o si aggiungono link per i file più grandi. Ogni file mostra chi l’ha caricato e quando; si può rinominare, spostare di tema o cartella, scaricare. Chi elimina un file lo sposta nel cestino: si recupera per 30 giorni, poi sparisce. I file sono privati: li vedono solo i membri dello studio. Richiede `migrations/007_archive.sql`.
 - **Studio:** ricerca, scorciatoie, profili, esportazione JSON dei dati. L’esportazione è un’istantanea; non è incluso un import automatico.
 
 Il calendario non genera automaticamente link Meet/Teams né notifiche; permette di annotare i link già disponibili. Revenues registra importi effettivi inseriti manualmente: non legge App Store Connect, non importa transazioni bancarie e non calcola imposte. Un abbonamento si registra a ogni addebito; non genera spese future in automatico.
@@ -35,13 +37,14 @@ Il calendario non genera automaticamente link Meet/Teams né notifiche; permette
 ```sql
 insert into public.members (id, display_name) values
   ('UUID_REALE_DI_RICCARDO', 'Riccardo'),
-  ('UUID_REALE_DI_STEFANO', 'Stefano');
+  ('UUID_REALE_DI_STEFANO', 'Stefano'),
+  ('UUID_REALE_DI_ANDREA', 'Andrea');
 ```
 
 5. Disabilita la registrazione pubblica degli utenti nelle impostazioni Auth. L’app offre solo l’accesso, senza registrazione. Anche un account Auth diverso dai due autorizzati resta escluso dai dati grazie alle policy del database.
 6. Controlla nelle impostazioni Realtime che `projects`, `tasks`, `todos`, `ideas`, `events` e `transactions` siano nella pubblicazione `supabase_realtime`: lo script lo configura già.
 
-La tabella `members` può contenere soltanto i due nomi, una volta ciascuno. Il browser può leggerla, ma non può aggiungere membri o modificare le autorizzazioni. Questa scelta è intenzionalmente limitata al vostro studio a due persone.
+La tabella `members` può contenere soltanto Riccardo, Stefano e Andrea, una volta ciascuno. Il browser può leggerla, ma non può aggiungere membri o modificare le autorizzazioni. Questa scelta è intenzionalmente limitata al vostro studio a due persone.
 
 ### Aggiornare un database esistente
 
@@ -50,6 +53,25 @@ Se avete già eseguito una versione precedente di `database.sql`, eseguite una v
 ### Risorse e cronologia
 
 Eseguite `migrations/004_resources_activity.sql` nel SQL Editor (dopo `database.sql` o `002_todos.sql`). Si può rieseguire. Finché non lo fate, il gestionale funziona e la sezione Risorse mostra un avviso.
+
+### Spese
+
+Eseguite `migrations/005_expenses.sql` nel SQL Editor (dopo `004_resources_activity.sql`). Si può rieseguire. Finché non lo fate, la sezione Spese mostra un avviso.
+
+### Terzo socio e spese in Revenues
+
+1. Eseguite `migrations/006_andrea_spese_in_revenues.sql` (si può rieseguire). Ammette Andrea tra i membri e collega le spese ai costi di Revenues, riportando anche le spese già inserite.
+2. In **Authentication → Users** create l’account di Andrea, copiate il suo User UID ed eseguite:
+
+```sql
+insert into public.members (id, display_name) values ('UUID_REALE_DI_ANDREA', 'Andrea');
+```
+
+Con tre membri, “Entrambi” diventa “Tutti” e il pareggio dei costi in Revenues si calcola in parti uguali tra tre, escludendo le spese già rimborsate.
+
+### Archivio
+
+Eseguite `migrations/007_archive.sql` (dopo la 006; si può rieseguire). Crea le tabelle, lo spazio file privato `archive` su Supabase Storage con limite di 50 MB per file e le regole d’accesso.
 
 ### Calendario sull’iPhone (facoltativo, gratuito)
 

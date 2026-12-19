@@ -5,7 +5,7 @@ begin;
 
 create table public.members (
   id uuid primary key references auth.users(id) on delete cascade,
-  display_name text not null unique check (display_name in ('Riccardo','Stefano')),
+  display_name text not null unique check (char_length(btrim(display_name)) between 1 and 50),
   created_at timestamptz not null default now()
 );
 
@@ -209,5 +209,6 @@ commit;
 -- Creare due utenti in Authentication → Users, quindi eseguire separatamente:
 -- insert into public.members(id,display_name) values
 -- ('UUID_REALE_ACCOUNT_RICCARDO', 'Riccardo'),
--- ('UUID_REALE_ACCOUNT_STEFANO', 'Stefano');
+-- ('UUID_REALE_ACCOUNT_STEFANO', 'Stefano'),
+-- ('UUID_REALE_ACCOUNT_ANDREA', 'Andrea');
 -- Solo il proprietario del database può modificare members; il browser può leggerla.
